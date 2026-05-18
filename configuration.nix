@@ -52,6 +52,15 @@ let
     };
   };
 
+  # Ultimate Hacking Keyboard
+  uhkModule = { pkgs, config, ... }: {
+    hardware.keyboard.uhk.enable = true; # udev rules
+    users.users.niklas.extraGroups = [ "input" ];
+    environment.systemPackages = with pkgs; [
+      uhk-agent
+    ];
+  };
+
   # Adapted from https://github.com/NixOS/nixpkgs/issues/186570#issuecomment-1627797219
   # cura-appimage =
   #   let
@@ -87,6 +96,7 @@ in
       # Needs to be installed (see https://github.com/NixOS/nixos-hardware):
       #     sudo nix-channel --add https://github.com/NixOS/nixos-hardware/archive/master.tar.gz nixos-hardware
       <nixos-hardware/lenovo/thinkpad/t470s>
+      uhkModule
     ] ++ lib.optional (builtins.pathExists ./private-configuration.nix) ./private-configuration.nix;
 
   options = with lib; {
