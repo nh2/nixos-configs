@@ -88,6 +88,23 @@ let
   #       done
   #       exec "${cura5}/bin/cura5" "''${args[@]}"
   #     '';
+
+  # Wrapped Chromium to expose libsecret, fixes Chromium saving
+  # passwords in clear text on disk instead in the gnome-keyring.
+  # See https://github.com/NixOS/nixpkgs/issues/420969#issuecomment-4388861322
+  # TODO: Migrate the (very few) passwords on disk to the gnome-keyring.
+  wrappedChromium = pkgs.symlinkJoin {
+    name = "chromium-libsecret-fix";
+    paths = [ pkgs.chromium ];
+    buildInputs = [ pkgs.makeWrapper ];
+    postBuild = ''
+      # Wrap the binary to expose libsecret to dlopen
+      wrapProgram $out/bin/chromium \
+        --prefix LD_LIBRARY_PATH : "${pkgs.libsecret}/lib"
+      wrapProgram $out/bin/chromium-browser \
+        --prefix LD_LIBRARY_PATH : "${pkgs.libsecret}/lib"
+    '';
+  };
 in
 {
   imports =
@@ -295,7 +312,7 @@ in
       blender
       calibre
       cheese
-      chromium
+      wrappedChromium
       cloudcompare
       cryptsetup
       custom-keyboard-layout
