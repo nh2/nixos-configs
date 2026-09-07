@@ -616,7 +616,11 @@ in
     ];
 
     # To fix ThinkPad throttling too early. See https://news.ycombinator.com/item?id=35026337
-    services.thermald.enable = true;
+    # There it says that `thermald` *should* be the solution instead of `throttled`,
+    # but I tried that between 2023-03-05 and 2026-05-19 and found that starting
+    # from around 2026, my Thinkpad T25 would sometimes just freeze for 2 minutes
+    # in games, then code, and finally even on code. Thus trying `throttled` now.
+    services.throttled.enable = true;
 
     # Disabled in order to use PipeWire, as recommended on https://nixos.wiki/wiki/PipeWire
     # # Enable sound.
