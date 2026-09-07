@@ -1049,6 +1049,8 @@ in
       EndSection
     '';
 
+    hardware.keyboard.uhk.enable = true;
+
     services.fwupd.enable = true;
 
     # Nvidia VFIO passthrough IOMMU settings, see
