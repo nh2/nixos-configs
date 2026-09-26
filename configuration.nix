@@ -54,7 +54,10 @@ let
 
   # Ultimate Hacking Keyboard
   uhkModule = { pkgs, config, ... }: {
-    hardware.keyboard.uhk.enable = true; # udev rules
+    # Brings the udev rules (`uhk-udev-rules`) that give users in the "input"
+    # group (and the logged-in user) access to the UHK's USB/hidraw interfaces,
+    # so UHK Agent can configure the keyboard and flash its firmware without root.
+    hardware.keyboard.uhk.enable = true;
     users.users.niklas.extraGroups = [ "input" ];
     environment.systemPackages = with pkgs; [
       uhk-agent
