@@ -795,6 +795,25 @@ in
       "intel-nvidia-sync" = true;
     }.${config.gpuMode};
 
+    # Power off the unused NVIDIA 940MX in `gpuMode = "intel"`.
+    # Without a driver bound, the card stays powered (D0) unless runtime PM is
+    # enabled for it and its PCIe root port; then ACPI cuts its power (D3cold).
+    # Measured 2026-09-26 (`t25-performance-investigation/`):
+    # The powered-but-idle dGPU heats up to ~50 C and the
+    # EC runs the fan at ~2600-3100 RPM because of it; in D3cold the fan turns
+    # off at idle (EC "GPU" sensor then reads -128).
+    # In offload/sync mode this doesn't help: the proprietary driver keeps the
+    # card on (it supports runtime D3 only on Turing and newer).
+    services.udev.extraRules = lib.mkIf (config.gpuMode == "intel") ''
+      # NVIDIA dGPU and its PCIe root port 00:1c.0: allow runtime suspend -> D3cold.
+      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:02:00.0", ATTR{vendor}=="0x10de", ATTR{power/control}="auto"
+      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:1c.0", ATTR{power/control}="auto"
+    '';
+    # TLP sets `power/control=on` for all PCI devices on AC
+    # (`RUNTIME_PM_ON_AC="on"`), which would undo the udev rule;
+    # exclude these two devices from TLP's runtime PM handling.
+    services.tlp.settings.RUNTIME_PM_DENYLIST = lib.mkIf (config.gpuMode == "intel") "02:00.0 00:1c.0";
+
     # Enable the KDE Desktop Environment.
     # services.xserver.displayManager.sddm.enable = true;
     # services.xserver.desktopManager.plasma5.enable = true;
