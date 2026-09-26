@@ -18,11 +18,11 @@ let
     let
       xkb_root = ./xkb;
       compiledLayout = pkgs.runCommand "keyboard-layout" {} ''
-        ${pkgs.xorg.xkbcomp}/bin/xkbcomp "-I${xkb_root}" "-R${xkb_root}" keymap/gb-CapsLockIsHyperL "$out"
+        ${pkgs.xkbcomp}/bin/xkbcomp "-I${xkb_root}" "-R${xkb_root}" keymap/gb-CapsLockIsHyperL "$out"
       '';
     in
       pkgs.writeScriptBin customKeyboardLayoutScriptName ''
-        ${pkgs.xorg.xkbcomp}/bin/xkbcomp "${compiledLayout}" "$DISPLAY"
+        ${pkgs.xkbcomp}/bin/xkbcomp "${compiledLayout}" "$DISPLAY"
       '';
 
   screenlockScriptText = lib.concatStrings [
@@ -147,12 +147,13 @@ in
 
         # TODO: Remove when https://github.com/rfjakob/earlyoom/pull/191 is merged and available.
         earlyoom = previous.earlyoom.overrideAttrs (old: {
-          src = final.fetchFromGitHub {
-            owner = "nh2";
-            repo = "earlyoom";
-            rev = "e0534b0ee26df23181ca326e1b7ed09520d7d4e5";
-            sha256 = "1av7q5ndm7xx2rpxaqxyaidf15fndc5br9z197gzwj23wxjhjc7a";
-          };
+          # TODO: Currently disabled because newer NixOS patches don't apply to my branch
+          # src = final.fetchFromGitHub {
+          #   owner = "nh2";
+          #   repo = "earlyoom";
+          #   rev = "e0534b0ee26df23181ca326e1b7ed09520d7d4e5";
+          #   sha256 = "1av7q5ndm7xx2rpxaqxyaidf15fndc5br9z197gzwj23wxjhjc7a";
+          # };
         });
 
         # I found some segfaults of `xfce4-notifyd`; enable debug info so next time
@@ -184,6 +185,7 @@ in
     boot.supportedFilesystems = [ "zfs" ];
     networking.hostId = "25252525";
     boot.zfs.requestEncryptionCredentials = true;
+    boot.zfs.forceImportRoot = false; # recommended to `false` by NixOS, will be default in NixOS >= 26.11; I had originally the previous implicit default "true"
     # Hibernation with ZFS is unsafe; thus disable it.
     # This is likely the case even if the swap is put on a non-ZFS partition,
     # because the ZFS code paths do not handle being hibernated properly.
@@ -295,6 +297,7 @@ in
     environment.systemPackages = with pkgs; [
       awscli2 # official `aws` CLI program
       autossh
+      android-tools # for `adb`
       b3sum
       # cura # TODO: dependency `libarcus` is marked broken in nixpkgs
       cura-appimage
@@ -302,7 +305,7 @@ in
       mumble # need at least 1.3.4 to avoid package loss
       (lib.hiPrio pkgs.parallel) # to take precedence over `parallel` from `moreutils`
       # (wineStaging.override { wineBuild = "wineWow"; }) # `wineWow` enables 64-bit support
-      wineWowPackages.staging # `wineWow` enables 64-bit support
+      # wineWow64Packages.staging # `wineWow` enables 64-bit support
       alsa-utils
       apg
       atop
@@ -468,11 +471,11 @@ in
       wireshark
       x11vnc
       xclip
-      xorg.xhost
-      xorg.xev
-      xorg.xkbcomp
-      xorg.xkill
-      xorg.xwininfo
+      xhost
+      xev
+      xkbcomp
+      xkill
+      xwininfo
       xournalpp
       xpra
       xsecurelock
@@ -759,6 +762,15 @@ in
       "intel-nvidia-sync" = [ "nvidia" ];
     }.${config.gpuMode};
     hardware.nvidia.open = false; # The 940MX is too old for the open module.
+    # The 940MX (GM108M, Maxwell) is NOT supported by drivers > 580.* anymore, which is the NixOS default.
+    # Higher versions show in `dmesg`:
+    #     NVRM: The NVIDIA GeForce 940MX GPU installed in this system is
+    #     NVRM:  supported through the NVIDIA 580.xx Legacy drivers.
+    #     NVRM: No NVIDIA GPU found.
+    # Consequently no `NVIDIA-G0` X provider exists, and `nvidia-offload` apps
+    # (e.g. Steam) die with `BadValue` X errors / segfaults.
+    # `legacy_580` is the 580.xx LTSB branch (supported until Aug 2028).
+    hardware.nvidia.package = config.boot.kernelPackages.nvidiaPackages.legacy_580;
     # See https://nixos.wiki/wiki/Nvidia#offload_mode
     # Disabled for VFIO for now
     hardware.nvidia.prime = lib.mkIf (!useWayland) {
@@ -796,7 +808,7 @@ in
       ${screenlockScriptText}
 
       # Screen notifications
-      ${pkgs.xfce.xfce4-notifyd}/lib/xfce4/notifyd/xfce4-notifyd &
+      ${pkgs.xfce4-notifyd}/lib/xfce4/notifyd/xfce4-notifyd &
     '';
 
     # Make polkit prompt show only 1 choice instead of both root and all `wheel` users.
@@ -849,13 +861,12 @@ in
       };
     };
 
-    # Brightness control, see https://nixos.wiki/wiki/Backlight#Key_mapping
-    programs.light.enable = true;
+    # Brightness control, see https://wiki.nixos.org/wiki/Backlight#brightnessctl
     services.actkbd = {
       enable = true;
       bindings = [
-        { keys = [ 224 ]; events = [ "key" ]; command = "/run/current-system/sw/bin/light -U 5"; }
-        { keys = [ 225 ]; events = [ "key" ]; command = "/run/current-system/sw/bin/light -A 5"; }
+        { keys = [ 224 ]; events = [ "key" ]; command = "${pkgs.brightnessctl}/bin/brightnessctl -d intel_backlight set 5%-"; }
+        { keys = [ 225 ]; events = [ "key" ]; command = "${pkgs.brightnessctl}/bin/brightnessctl -d intel_backlight set 5%+"; }
       ];
     };
 
@@ -983,9 +994,6 @@ in
       enable = true;
       package = pkgs.mlocate;
     };
-
-    # Android adb
-    programs.adb.enable = true;
 
     # Define a user account. Don't forget to set a password with ‘passwd’.
     users.users.niklas = {
