@@ -196,7 +196,12 @@ in
     # * https://nixos.wiki/wiki/ZFS#Known_issues
     # * https://github.com/openzfs/zfs/issues/12842
     # * https://github.com/openzfs/zfs/issues/12843
-    boot.kernelParams = [ "nohibernate" ];
+    boot.kernelParams = [
+      "nohibernate"
+      # Testing potential fix for touchpad/trackpoints sometimes not working after standby.
+      # Update from later: This doesn't really help, still randomly fails.
+      "psmouse.synaptics_intertouch=1"
+    ];
 
     # Enable BBR congestion control
     boot.kernelModules = [ "tcp_bbr" ];
