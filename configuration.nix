@@ -1004,15 +1004,6 @@ in
     services.udev.packages = [ pkgs.yubikey-personalization ];
     services.pcscd.enable = true;
 
-    # Ultimate Hacking Keyboard
-    services.udev.extraRules = ''
-      # These are the udev rules for accessing the USB interfaces of the UHK as non-root users.
-      # Copy this file to /etc/udev/rules.d and physically reconnect the UHK afterwards.
-      SUBSYSTEM=="input", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="612[0-7]", GROUP="input", MODE="0660"
-      SUBSYSTEMS=="usb", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="612[0-7]", TAG+="uaccess"
-      KERNEL=="hidraw*", ATTRS{idVendor}=="1d50", ATTRS{idProduct}=="612[0-7]", TAG+="uaccess"
-    '';
-
     # locate
     services.locate = {
       enable = true;
@@ -1097,8 +1088,6 @@ in
         Option       "ScrollMethod" "button"
       EndSection
     '';
-
-    hardware.keyboard.uhk.enable = true;
 
     services.fwupd.enable = true;
 
