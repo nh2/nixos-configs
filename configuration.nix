@@ -812,15 +812,12 @@ in
     # off at idle (EC "GPU" sensor then reads -128).
     # In offload/sync mode this doesn't help: the proprietary driver keeps the
     # card on (it supports runtime D3 only on Turing and newer).
-    services.udev.extraRules = lib.mkIf (config.gpuMode == "intel") ''
-      # NVIDIA dGPU and its PCIe root port 00:1c.0: allow runtime suspend -> D3cold.
-      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:02:00.0", ATTR{vendor}=="0x10de", ATTR{power/control}="auto"
-      ACTION=="add", SUBSYSTEM=="pci", KERNEL=="0000:00:1c.0", ATTR{power/control}="auto"
-    '';
-    # TLP sets `power/control=on` for all PCI devices on AC
-    # (`RUNTIME_PM_ON_AC="on"`), which would undo the udev rule;
-    # exclude these two devices from TLP's runtime PM handling.
-    services.tlp.settings.RUNTIME_PM_DENYLIST = lib.mkIf (config.gpuMode == "intel") "02:00.0 00:1c.0";
+    # TLP otherwise sets `power/control=on` for all PCI devices on AC
+    # (`RUNTIME_PM_ON_AC="on"` default). `RUNTIME_PM_ENABLE` forces `auto` for
+    # the dGPU (02:00.0) and its root port (00:1c.0) on AC and battery; it has
+    # priority over the other RUNTIME_PM settings. No driver in this mode sets
+    # it (the nvidia module's udev rule only applies with `finegrained`).
+    services.tlp.settings.RUNTIME_PM_ENABLE = lib.mkIf (config.gpuMode == "intel") "02:00.0 00:1c.0";
 
     # Enable the KDE Desktop Environment.
     # services.xserver.displayManager.sddm.enable = true;
