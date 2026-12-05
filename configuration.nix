@@ -117,6 +117,7 @@ in
       #     sudo nix-channel --add https://github.com/NixOS/nixos-hardware/archive/master.tar.gz nixos-hardware
       <nixos-hardware/lenovo/thinkpad/t470s>
       uhkModule
+      ./modules/k4-tunnel.nix
     ] ++ lib.optional (builtins.pathExists ./private-configuration.nix) ./private-configuration.nix;
 
   options = with lib; {
