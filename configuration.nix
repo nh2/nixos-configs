@@ -368,8 +368,8 @@ in
       iperf3
       iw
       jq
-      keybase
-      keybase-gui
+      #keybase
+      #keybase-gui # marked as unsafe in lates NixOS >= 26.05
       killall
       krename
       lapce
